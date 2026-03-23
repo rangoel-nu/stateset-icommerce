@@ -19,10 +19,12 @@ export function buildRunAgentLoopOptions({
   onThinkingBlock = null,
   onToolCall = null,
 }) {
+  const model =
+    values.model || (providerName && providerName !== 'claude' ? null : config.model || null);
   const options = {
     request,
     dbPath: config.db,
-    model: config.model,
+    model,
     allowApply: config.apply,
     agent: values.agent,
     verbose: config.verbose,

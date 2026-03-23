@@ -861,7 +861,12 @@ export class PermissionGate {
    */
   async checkPermission(toolName, params = {}) {
     // Normalize tool name
-    const normalizedName = toolName.replace('mcp__stateset-commerce__', '');
+    const normalizedName =
+      typeof toolName === 'string' ? toolName.replace('mcp__stateset-commerce__', '') : '';
+
+    if (!normalizedName) {
+      return this._deny('Tool name is required for permission checks', 'unknown');
+    }
 
     // Check blocked tools
     if (this.guardrails.blockedTools.includes(normalizedName)) {

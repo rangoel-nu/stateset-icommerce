@@ -227,6 +227,7 @@ class ProviderRegistry {
 // ============================================================================
 
 let _registry = null;
+let _registryInitPromise = null;
 
 /**
  * Get the global ProviderRegistry singleton.
@@ -236,10 +237,21 @@ let _registry = null;
 export function getProviderRegistry() {
   if (!_registry) {
     _registry = new ProviderRegistry();
-    // Auto-register providers on first access
-    _autoRegister();
   }
   return _registry;
+}
+
+/**
+ * Ensure provider auto-registration has completed.
+ * @returns {Promise<ProviderRegistry>}
+ */
+export async function ensureProviderRegistry() {
+  const registry = getProviderRegistry();
+  if (!_registryInitPromise) {
+    _registryInitPromise = _autoRegister().then(() => registry);
+  }
+  await _registryInitPromise;
+  return registry;
 }
 
 /**
@@ -248,6 +260,7 @@ export function getProviderRegistry() {
 export function resetProviderRegistry() {
   _registry = null;
   _fallbackChain = null;
+  _registryInitPromise = null;
 }
 
 /**
@@ -389,7 +402,7 @@ class FallbackChain {
    */
   async chat(messages, options = {}) {
     const preferred = options.preferredProvider || this._order[0];
-    const registry = getProviderRegistry();
+    const registry = await ensureProviderRegistry();
     const attempted = [];
 
     // Build provider order: preferred first, then fallback chain

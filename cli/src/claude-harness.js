@@ -14,7 +14,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'path';
-import { DEFAULT_MODEL, THINK_LEVELS } from './config.js';
+import { DEFAULT_MODEL, PROVIDERS, THINK_LEVELS } from './config.js';
 import { createStatesetMcpServer } from './mcp-server.js';
 import { createX402McpServer, X402_MCP_TOOL_NAMES } from './x402-mcp-server.js';
 import { AgentTelemetry, noOpTelemetry } from './telemetry.js';
@@ -260,7 +260,12 @@ export async function runAgentLoop({
 
   // Determine provider/model/think level with session restore
   let effectiveProvider = provider || resolvedSettings.provider?.default || 'claude';
-  let effectiveModel = model || resolvedSettings.model?.default || DEFAULT_MODEL;
+  let effectiveModel =
+    model ||
+    (provider
+      ? PROVIDERS[effectiveProvider]?.default
+      : resolvedSettings.model?.default || PROVIDERS[effectiveProvider]?.default) ||
+    DEFAULT_MODEL;
   let effectiveThinkLevel = thinkLevel ?? resolvedSettings.thinkLevel?.default ?? 'off';
   let effectiveSlaLevel = slaLevel ?? resolvedSettings.agent?.slaLevel ?? null;
 
@@ -834,11 +839,12 @@ export async function runAgentLoop({
     // v0.2.8: Non-Claude provider path
     if (effectiveProvider !== 'claude') {
       return __runWithCleanArgv(async () => {
-        const { getProviderRegistry } = await import('./providers/base.js');
-        const providerInstance = getProviderRegistry().get(effectiveProvider);
+        const { ensureProviderRegistry } = await import('./providers/base.js');
+        const providerRegistry = await ensureProviderRegistry();
+        const providerInstance = providerRegistry.get(effectiveProvider);
         if (!providerInstance) {
           throw new Error(
-            `Unknown provider: ${effectiveProvider}. Available: ${getProviderRegistry().list().join(', ')}`,
+            `Unknown provider: ${effectiveProvider}. Available: ${providerRegistry.list().join(', ')}`,
           );
         }
         if (!(await providerInstance.isAvailable())) {
@@ -950,7 +956,9 @@ export async function runAgentLoop({
 
         const executeOpenAIToolCall = async (toolCall) => {
           const functionPayload =
-            toolCall?.function && typeof toolCall.function === 'object' ? toolCall.function : toolCall;
+            toolCall?.function && typeof toolCall.function === 'object'
+              ? toolCall.function
+              : toolCall;
           const toolName = (functionPayload?.name || toolCall?.name || '')
             .trim()
             .replace(/^mcp__[a-z0-9_-]+__/, '');
@@ -984,7 +992,11 @@ export async function runAgentLoop({
             result: eventRedact ? redactObject(result, privacySettings) : result,
           });
           if (onToolCall) {
-            onToolCall(toolName, toolArgs, result);
+            onToolCall({
+              name: toolName,
+              input: toolArgs,
+              result,
+            });
           }
 
           return {
@@ -1646,7 +1658,12 @@ export async function* runAgentStream({
     ? { ...resolvedSettings.guardrails, ...guardrails }
     : { ...resolvedSettings.guardrails };
   let effectiveProvider = provider || resolvedSettings.provider?.default || 'claude';
-  let effectiveModel = model || resolvedSettings.model?.default || DEFAULT_MODEL;
+  let effectiveModel =
+    model ||
+    (provider
+      ? PROVIDERS[effectiveProvider]?.default
+      : resolvedSettings.model?.default || PROVIDERS[effectiveProvider]?.default) ||
+    DEFAULT_MODEL;
   let effectiveThinkLevel = thinkLevel ?? resolvedSettings.thinkLevel?.default ?? 'off';
   let effectiveSlaLevel = slaLevel ?? resolvedSettings.agent?.slaLevel ?? null;
 
@@ -2094,7 +2111,12 @@ export function createAgentStreamSession(options = {}) {
     ? { ...resolvedSettings.guardrails, ...guardrails }
     : { ...resolvedSettings.guardrails };
   const effectiveProvider = provider || resolvedSettings.provider?.default || 'claude';
-  const effectiveModel = model || resolvedSettings.model?.default || DEFAULT_MODEL;
+  const effectiveModel =
+    model ||
+    (provider
+      ? PROVIDERS[effectiveProvider]?.default
+      : resolvedSettings.model?.default || PROVIDERS[effectiveProvider]?.default) ||
+    DEFAULT_MODEL;
   const effectiveThinkLevel = thinkLevel ?? resolvedSettings.thinkLevel?.default ?? 'off';
   const effectiveSlaLevel = slaLevel ?? resolvedSettings.agent?.slaLevel ?? null;
 

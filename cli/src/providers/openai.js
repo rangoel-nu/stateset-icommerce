@@ -40,6 +40,21 @@ function normalizeResponsesUsage(usage = {}) {
   };
 }
 
+function normalizeResponsesTools(tools = []) {
+  return (Array.isArray(tools) ? tools : []).map((tool) => {
+    if (tool?.type === 'function' && tool.function && typeof tool.function === 'object') {
+      return {
+        type: 'function',
+        name: tool.function.name,
+        description: tool.function.description,
+        parameters: tool.function.parameters || { type: 'object', properties: {} },
+      };
+    }
+
+    return tool;
+  });
+}
+
 export class OpenAIProvider extends ModelProvider {
   constructor() {
     super('openai', PROVIDERS.openai);
@@ -142,6 +157,7 @@ export class OpenAIProvider extends ModelProvider {
     const maxTokens = options.maxTokens || DEFAULT_MAX_TOKENS;
     const maxToolRounds = options.maxToolRounds ?? 10;
     const collectedToolCalls = [];
+    const normalizedTools = normalizeResponsesTools(tools);
     let response = null;
     let currentInput = input;
     let currentPreviousResponseId = previousResponseId;
@@ -150,7 +166,7 @@ export class OpenAIProvider extends ModelProvider {
       const body = {
         model,
         input: currentInput,
-        tools,
+        tools: normalizedTools,
         max_output_tokens: maxTokens,
       };
 
