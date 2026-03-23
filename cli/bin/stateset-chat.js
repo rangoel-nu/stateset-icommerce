@@ -281,9 +281,9 @@ ${output.bold('Example Queries:')}
             if (['claude', 'openai', 'gemini', 'ollama'].includes(p)) {
               provider = p;
               console.log(output.status('success', `Provider: ${provider}`));
-              if (provider !== 'claude') {
+              if (provider === 'gemini' || provider === 'ollama') {
                 console.log(
-                  output.dim('   Note: Non-Claude providers run in chat-only mode (no MCP tools)'),
+                  output.dim('   Note: This provider runs in chat-only mode (no MCP tools)'),
                 );
               }
             } else {

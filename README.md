@@ -1002,7 +1002,7 @@ stateset --provider ollama --model llama3 "check inventory"
 stateset "ship order #12345"
 ```
 
-Non-Claude providers in the CLI operate in chat-only mode. For embedded OpenAI, LangGraph, LangChain, or other server-side agents, use `@stateset/cli/agent-toolkit` to expose the same commerce tools as JSON-schema functions.
+In the CLI, OpenAI supports a built-in tool loop and Gemini/Ollama operate in chat-only mode. For embedded OpenAI, LangGraph, LangChain, or other server-side agents, use `@stateset/cli/agent-toolkit` to expose the same commerce tools as JSON-schema functions.
 
 ### Validation & Errors
 
@@ -1245,7 +1245,7 @@ Eighteen specialized agents for different commerce domains:
 - Support for Claude (full MCP tools), OpenAI, Google Gemini, and local Ollama models
 - Auto-detection of provider availability and model resolution
 - Configurable fallback chains (try providers in order)
-- Non-Claude providers operate in chat-only mode
+- OpenAI supports a built-in CLI tool loop; Gemini and Ollama remain chat-only in the CLI
 
 ### Conversation Memory
 - SQLite-backed persistent memory across sessions

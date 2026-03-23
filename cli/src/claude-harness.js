@@ -948,14 +948,87 @@ export async function runAgentLoop({
           if (onPartialMessage) onPartialMessage(data);
         };
 
-        const providerResult = await providerInstance.chat(messages, {
-          model: effectiveModel,
-          stream: streaming,
-          onPartialMessage: streaming ? handlePartialMessage : onPartialMessage,
-          apiKey: providerApiKey,
-          signal: effectiveSignal,
-          ...(providerMaxTokens ? { maxTokens: providerMaxTokens } : {}),
-        });
+        const executeOpenAIToolCall = async (toolCall) => {
+          const functionPayload =
+            toolCall?.function && typeof toolCall.function === 'object' ? toolCall.function : toolCall;
+          const toolName = (functionPayload?.name || toolCall?.name || '')
+            .trim()
+            .replace(/^mcp__[a-z0-9_-]+__/, '');
+          if (!toolName) {
+            throw new Error('OpenAI tool call is missing a function name.');
+          }
+
+          let toolArgs = functionPayload?.arguments ?? toolCall?.arguments ?? {};
+          if (typeof toolArgs === 'string') {
+            toolArgs = toolArgs.trim() ? JSON.parse(toolArgs) : {};
+          }
+          if (!toolArgs || typeof toolArgs !== 'object' || Array.isArray(toolArgs)) {
+            throw new Error('OpenAI tool call arguments must decode to an object.');
+          }
+
+          const result = await mcpServer.executeTool(toolName, toolArgs);
+          toolResults.push({
+            tool: toolName,
+            arguments: eventRedact ? redactObject(toolArgs, privacySettings) : toolArgs,
+            result: eventRedact ? redactObject(result, privacySettings) : result,
+          });
+
+          emitEvent(onEvent, {
+            type: 'tool_call',
+            toolName,
+            arguments: eventRedact ? redactObject(toolArgs, privacySettings) : toolArgs,
+          });
+          emitEvent(onEvent, {
+            type: 'tool_result',
+            toolName,
+            result: eventRedact ? redactObject(result, privacySettings) : result,
+          });
+          if (onToolCall) {
+            onToolCall(toolName, toolArgs, result);
+          }
+
+          return {
+            callId: toolCall?.call_id || toolCall?.id || null,
+            name: toolName,
+            arguments: toolArgs,
+            result,
+            outputMessage:
+              toolCall?.call_id || toolCall?.id
+                ? {
+                    type: 'function_call_output',
+                    call_id: toolCall?.call_id || toolCall?.id,
+                    output: JSON.stringify(result),
+                  }
+                : null,
+          };
+        };
+
+        const providerResult =
+          effectiveProvider === 'openai' && typeof providerInstance.respondWithTools === 'function'
+            ? await providerInstance.respondWithTools(
+                {
+                  instructions: systemPrompt,
+                  input: requestWithHistory,
+                  tools: mcpServer.getToolDefinitions({ format: 'openai' }),
+                  executeToolCall: executeOpenAIToolCall,
+                },
+                {
+                  model: effectiveModel,
+                  stream: false,
+                  onPartialMessage: streaming ? handlePartialMessage : onPartialMessage,
+                  apiKey: providerApiKey,
+                  signal: effectiveSignal,
+                  ...(providerMaxTokens ? { maxTokens: providerMaxTokens } : {}),
+                },
+              )
+            : await providerInstance.chat(messages, {
+                model: effectiveModel,
+                stream: streaming,
+                onPartialMessage: streaming ? handlePartialMessage : onPartialMessage,
+                apiKey: providerApiKey,
+                signal: effectiveSignal,
+                ...(providerMaxTokens ? { maxTokens: providerMaxTokens } : {}),
+              });
         let providerResponse = providerResult.text;
         let budgetExceeded = false;
         if (

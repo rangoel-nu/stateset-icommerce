@@ -2,7 +2,8 @@
  * Multi-Model Provider Abstraction for StateSet iCommerce
  *
  * Defines the ModelProvider interface and a ProviderRegistry singleton.
- * Non-Claude providers operate in chat-only mode (no MCP tools).
+ * Claude remains the richest built-in agent path; OpenAI also supports a
+ * tool-calling loop via the Responses API.
  *
  * Providers auto-register when imported. The Claude provider path uses
  * the Agent SDK directly (in claude-harness.js), so it is not registered here.

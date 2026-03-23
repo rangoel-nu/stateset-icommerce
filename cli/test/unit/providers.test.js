@@ -143,6 +143,92 @@ describe('providers', () => {
       assert.ok(Array.isArray(models));
       assert.ok(models.length > 0);
     });
+
+    it('runs an OpenAI Responses tool loop', async () => {
+      process.env.OPENAI_API_KEY = 'sk-test';
+      const p = new OpenAIProvider();
+      const fetchMock = mock.method(globalThis, 'fetch', async (_url, options) => {
+        const body = JSON.parse(options.body);
+
+        if (!body.previous_response_id) {
+          assert.equal(body.model, 'gpt-4o');
+          assert.equal(body.instructions, 'You are helpful');
+          assert.equal(body.input, 'List customers');
+          assert.equal(body.tools[0].function.name, 'list_customers');
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'resp_1',
+              output: [
+                {
+                  type: 'function_call',
+                  id: 'fc_1',
+                  call_id: 'call_1',
+                  name: 'list_customers',
+                  arguments: '{}',
+                },
+              ],
+            }),
+          };
+        }
+
+        assert.equal(body.previous_response_id, 'resp_1');
+        assert.equal(body.input[0].type, 'function_call_output');
+        assert.equal(body.input[0].call_id, 'call_1');
+
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'resp_2',
+            output_text: 'Found 3 customers.',
+            usage: {
+              input_tokens: 42,
+              output_tokens: 7,
+            },
+            output: [],
+          }),
+        };
+      });
+
+      try {
+        const result = await p.respondWithTools(
+          {
+            instructions: 'You are helpful',
+            input: 'List customers',
+            tools: [
+              {
+                type: 'function',
+                function: {
+                  name: 'list_customers',
+                  description: 'List customers',
+                  parameters: { type: 'object', properties: {} },
+                },
+              },
+            ],
+            executeToolCall: async (toolCall) => ({
+              callId: toolCall.call_id,
+              name: toolCall.name,
+              result: { status: 'success', customers: [] },
+              outputMessage: {
+                type: 'function_call_output',
+                call_id: toolCall.call_id,
+                output: JSON.stringify({ status: 'success', customers: [] }),
+              },
+            }),
+          },
+          { model: 'gpt-4o' },
+        );
+
+        assert.equal(result.text, 'Found 3 customers.');
+        assert.equal(result.provider, 'openai');
+        assert.equal(result.responseId, 'resp_2');
+        assert.equal(result.toolCalls.length, 1);
+        assert.equal(result.usage.inputTokens, 42);
+        assert.equal(result.usage.outputTokens, 7);
+      } finally {
+        fetchMock.mock.restore();
+      }
+    });
   });
 
   // ========================================================================

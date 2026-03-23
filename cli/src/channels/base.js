@@ -303,7 +303,9 @@ export async function handleBotCommand(
     if (['claude', 'openai', 'gemini', 'ollama'].includes(p)) {
       session.provider = p;
       const note =
-        p !== 'claude' ? '\nNote: Non-Claude providers run in chat-only mode (no tools)' : '';
+        p !== 'claude'
+          ? '\nNote: In channels mode, non-Claude providers run in chat-only mode (no tools)'
+          : '';
       return { handled: true, response: `Provider: ${p}${note}` };
     }
     return {
@@ -632,7 +634,7 @@ export async function processWithAgent(text, session, opts) {
   // Resolve provider from session override or shared config
   const provider = session.provider || opts.provider || 'claude';
 
-  // If using a non-Claude provider, use the fallback chain (chat-only mode)
+  // Channels mode still routes non-Claude providers through the chat-only fallback chain.
   if (provider !== 'claude') {
     try {
       const { getFallbackChain } = await import('../providers/base.js');
