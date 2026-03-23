@@ -1,6 +1,8 @@
 #[cfg(feature = "sqlite")]
 use rusqlite::OptionalExtension;
 #[cfg(feature = "sqlite")]
+use stateset_db::migrations::run_migrations;
+#[cfg(feature = "sqlite")]
 use stateset_db::SqliteDatabase;
 
 #[cfg(feature = "sqlite")]
@@ -124,4 +126,72 @@ fn sqlite_migrations_apply_and_multi_currency_schema_is_present() {
     ] {
         assert!(has_table(&conn, table), "missing table `{table}`");
     }
+}
+
+#[cfg(feature = "sqlite")]
+#[test]
+fn sqlite_migrations_backfill_legacy_null_checksums() {
+    let mut conn = rusqlite::Connection::open_in_memory().expect("create in-memory sqlite db");
+    conn.execute(
+        "CREATE TABLE _migrations (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            checksum TEXT,
+            applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        [],
+    )
+    .expect("create legacy _migrations table");
+
+    for name in [
+        "001_initial_schema",
+        "002_inventory",
+        "003_returns",
+        "004_manufacturing",
+        "005_shipments",
+        "006_payments_warranties_po_invoices",
+        "007_carts",
+        "008_multi_currency",
+        "009_tax",
+        "010_promotions",
+        "011_subscriptions",
+        "012_versioning",
+        "013_quality",
+        "014_lots",
+        "015_serials",
+        "016_warehouse",
+        "017_receiving",
+        "018_fulfillment",
+        "019_accounts_payable",
+        "020_cost_accounting",
+        "021_credit",
+        "022_backorder",
+        "023_accounts_receivable",
+        "024_general_ledger",
+        "025_performance_indexes",
+        "026_idempotency_keys",
+        "029_x402_a2a",
+        "030_x402_credits",
+        "031_erc8004",
+        "032_custom_objects",
+        "033_orders_cart_id",
+        "034_x402_nonce_integrity",
+    ] {
+        conn.execute("INSERT INTO _migrations (name, checksum) VALUES (?, NULL)", [name])
+            .expect("insert legacy migration row");
+    }
+
+    if fts5_available(&conn) {
+        conn.execute("INSERT INTO _migrations (name, checksum) VALUES ('028_bm25_search', NULL)", [])
+            .expect("insert bm25 migration row");
+    }
+
+    run_migrations(&mut conn).expect("run migrations with legacy null checksums");
+
+    let null_checksums: i64 = conn
+        .query_row("SELECT COUNT(*) FROM _migrations WHERE checksum IS NULL OR checksum = ''", [], |row| {
+            row.get(0)
+        })
+        .expect("count null checksums");
+    assert_eq!(null_checksums, 0, "expected legacy checksums to be backfilled");
 }

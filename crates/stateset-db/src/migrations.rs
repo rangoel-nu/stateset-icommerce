@@ -40,11 +40,12 @@ pub fn run_migrations(conn: &mut Connection) -> Result<(), MigrationError> {
             continue;
         }
         let checksum = compute_migration_checksum(sql);
-        let existing_checksum: Option<String> = conn
+        let existing_checksum: Option<Option<String>> = conn
             .query_row("SELECT checksum FROM _migrations WHERE name = ?", [name], |row| row.get(0))
             .optional()?;
 
         if let Some(existing) = existing_checksum {
+            let existing = existing.unwrap_or_default();
             if !existing.is_empty() && existing != checksum {
                 return Err(MigrationError::Failed(format!(
                     "migration checksum mismatch for {name}: expected {checksum}, found {existing}",
