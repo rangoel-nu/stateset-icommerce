@@ -14,6 +14,7 @@
 import { runAgentLoop, RichOutput, ICONS } from '../src/claude-harness.js';
 import { createConfirmHandler } from '../src/utils/confirm.js';
 import { DEFAULT_MODEL, THINK_LEVELS } from '../src/config.js';
+import { loadAgentSettings } from '../src/settings.js';
 import { parseArgs } from 'node:util';
 import * as readline from 'node:readline';
 
@@ -61,12 +62,13 @@ IN-CHAT COMMANDS:
 `;
 
 async function main() {
+  const agentSettings = loadAgentSettings();
   const { values } = parseArgs({
     options: {
       db: { type: 'string', default: './store.db' },
       apply: { type: 'boolean', default: false },
-      model: { type: 'string', default: DEFAULT_MODEL },
-      provider: { type: 'string', default: 'claude' },
+      model: { type: 'string', default: agentSettings.model?.default || DEFAULT_MODEL },
+      provider: { type: 'string', default: agentSettings.provider?.default || 'claude' },
       think: { type: 'string', default: 'off' },
       stream: { type: 'boolean', default: false },
       budget: { type: 'string' },
@@ -103,7 +105,7 @@ async function main() {
   let sessionId = null;
   let thinkLevel = values.think || 'off';
   let streaming = values.stream || false;
-  let provider = values.provider || 'claude';
+  let provider = values.provider || agentSettings.provider?.default || 'claude';
   let budget = values.budget || null;
   const noMemoryFlag = values['no-memory'] ?? values.noMemory ?? false;
   let memoryEnabled = noMemoryFlag ? false : values.memory ? true : null;

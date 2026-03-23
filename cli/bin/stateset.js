@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import module from 'node:module';
 import { getMainCliParseOptions, normalizeMainCliValues } from '../src/cli-schema.js';
 import { buildRunAgentLoopOptions } from '../src/main-cli-options.js';
+import { loadAgentSettings } from '../src/settings.js';
 
 if (module.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
   try {
@@ -871,6 +872,7 @@ async function main() {
   const values = normalizeMainCliValues(parsed.values);
   const { positionals } = parsed;
   const jsonRequested = values.json || values.format === 'json';
+  const agentSettings = loadAgentSettings();
 
   // Load profile config and merge with CLI args (CLI args take precedence)
   let profileConfig = {};
@@ -1012,7 +1014,7 @@ async function main() {
   if (!thinkResult.valid) {
     failCli(thinkResult.error, { json: isJsonOutput });
   }
-  const providerName = values.provider || 'claude';
+  const providerName = values.provider || agentSettings.provider?.default || 'claude';
   if (values.model) {
     const modelResult = validateModel(values.model);
     if (modelResult.warning && !isQuiet) {
